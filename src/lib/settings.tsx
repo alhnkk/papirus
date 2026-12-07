@@ -9,6 +9,7 @@ import {
   useState,
 } from "react";
 import { DEFAULT_SETTINGS, type AppSettings } from "./types";
+import { markSettingsDirty, SETTINGS_SYNC_EVENT } from "./sync";
 
 const STORAGE_KEY = "papirus.settings.v1";
 
@@ -40,6 +41,9 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setSettings(readSettings());
     setReady(true);
+    const onSynced = () => setSettings(readSettings());
+    window.addEventListener(SETTINGS_SYNC_EVENT, onSynced);
+    return () => window.removeEventListener(SETTINGS_SYNC_EVENT, onSynced);
   }, []);
 
   const update = useCallback((patch: Partial<AppSettings>) => {
@@ -47,6 +51,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
       const next = { ...prev, ...patch };
       try {
         window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+        markSettingsDirty();
       } catch {
         /* storage full or blocked */
       }

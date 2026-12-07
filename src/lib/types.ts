@@ -20,15 +20,20 @@ export interface Book {
   rating?: number;
   blob: Blob;
   text?: string;
+  updatedAt: number;
+  deleted?: boolean;
 }
 
 export interface ReadingSession {
   id?: number;
+  syncId: string;
   bookId: string;
   date: string;
   seconds: number;
   startedAt: number;
   endedAt: number;
+  updatedAt: number;
+  deleted?: boolean;
 }
 
 export interface Highlight {
@@ -42,6 +47,8 @@ export interface Highlight {
   chapter?: string;
   percent: number;
   createdAt: number;
+  updatedAt: number;
+  deleted?: boolean;
 }
 
 export interface Bookmark {
@@ -52,6 +59,8 @@ export interface Bookmark {
   label: string;
   percent: number;
   createdAt: number;
+  updatedAt: number;
+  deleted?: boolean;
 }
 
 export interface Collection {
@@ -59,6 +68,8 @@ export interface Collection {
   name: string;
   color: string;
   createdAt: number;
+  updatedAt: number;
+  deleted?: boolean;
 }
 
 export interface AppSettings {

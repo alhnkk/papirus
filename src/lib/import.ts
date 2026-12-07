@@ -110,6 +110,7 @@ export async function importFile(file: File): Promise<Book> {
     status: "unread",
     collections: [],
     blob: file,
+    updatedAt: Date.now(),
   };
 
   if (format === "epub") {

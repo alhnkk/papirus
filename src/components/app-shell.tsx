@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { useSettings } from "@/lib/settings";
 import { useReadingStats } from "@/lib/stats";
 import { ImportDialog } from "./import-dialog";
+import { SyncStatus } from "./sync-status";
 import { IMPORT_EVENT } from "@/lib/events";
 import { Button } from "./ui/button";
 
@@ -105,6 +106,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </nav>
 
         <div className="mt-auto space-y-3">
+          <SyncStatus />
           <div className="rounded-2xl border border-border/70 bg-card p-3.5 shadow-soft">
             <div className="flex items-center gap-3">
               <div className="relative grid place-items-center">

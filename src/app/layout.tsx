@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { SettingsProvider } from "@/lib/settings";
+import { AuthProvider } from "@/lib/auth";
 import { AppShell } from "@/components/app-shell";
 import { ServiceWorkerRegistrar } from "@/components/service-worker";
 import { Toaster } from "sonner";
@@ -52,17 +53,19 @@ export default function RootLayout({
         <link rel="stylesheet" href={asset("/fonts/literata.css")} />
       </head>
       <body className="min-h-dvh antialiased">
-        <SettingsProvider>
-          <AppShell>{children}</AppShell>
-          <Toaster
-            position="top-center"
-            toastOptions={{
-              className:
-                "!rounded-2xl !border-border !bg-card !text-card-foreground !shadow-xl",
-            }}
-          />
-          <ServiceWorkerRegistrar />
-        </SettingsProvider>
+        <AuthProvider>
+          <SettingsProvider>
+            <AppShell>{children}</AppShell>
+            <Toaster
+              position="top-center"
+              toastOptions={{
+                className:
+                  "!rounded-2xl !border-border !bg-card !text-card-foreground !shadow-xl",
+              }}
+            />
+            <ServiceWorkerRegistrar />
+          </SettingsProvider>
+        </AuthProvider>
       </body>
     </html>
   );
