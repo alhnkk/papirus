@@ -1,69 +1,141 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import Link from "next/link";
+import { ArrowRight, BookMarked, Flame, Plus, Timer } from "lucide-react";
+import { Aurora, Spotlight } from "@/components/magic/effects";
+import { BookCover } from "@/components/library/book-cover";
+import { LibraryView } from "@/components/library/library-view";
+import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
+import { Skeleton } from "@/components/ui/progress";
+import { useBooks, useCollections } from "@/lib/library";
+import { useReadingStats } from "@/lib/stats";
+import { useSettings } from "@/lib/settings";
+import { openImportDialog } from "@/lib/events";
+import { formatDuration } from "@/lib/utils";
+
+function greeting() {
+  const h = new Date().getHours();
+  if (h < 6) return "İyi geceler";
+  if (h < 12) return "Günaydın";
+  if (h < 18) return "İyi günler";
+  return "İyi akşamlar";
+}
+
+export default function LibraryPage() {
+  const books = useBooks();
+  const collections = useCollections();
+  const stats = useReadingStats();
+  const { settings } = useSettings();
+
+  const list = books ?? [];
+  const reading = list
+    .filter((b) => b.progress > 0.001 && b.progress < 0.995)
+    .sort((a, b) => (b.lastOpenedAt ?? 0) - (a.lastOpenedAt ?? 0))[0];
+  const finished = list.filter((b) => b.status === "finished" || b.progress >= 0.995).length;
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+    <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-10">
+      <section className="relative overflow-hidden rounded-3xl border border-border/70 bg-card p-6 shadow-soft sm:p-8">
+        <Aurora className="opacity-70" />
+        <Spotlight />
+        <div className="relative">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-primary">
+            {new Date().toLocaleDateString("tr-TR", {
+              weekday: "long",
+              day: "numeric",
+              month: "long",
+            })}
           </p>
+          <h1 className="mt-2 font-serif text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
+            {greeting()}, {settings.displayName}
+          </h1>
+          <p className="mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">
+            {stats.today > 0
+              ? `Bugün ${formatDuration(stats.today)} okudun. Kaldığın yerden devam etmek için mükemmel bir an.`
+              : "Bugün henüz okumadın. Birkaç sayfa, günün geri kalanını değiştirebilir."}
+          </p>
+
+          <div className="mt-5 flex flex-wrap items-center gap-2">
+            <Button onClick={openImportDialog}>
+              <Plus className="size-4" /> Kitap ekle
+            </Button>
+            {reading && (
+              <Button variant="outline" asChild>
+                <Link href={`/reader?id=${reading.id}`}>
+                  Okumaya devam et <ArrowRight className="size-4" />
+                </Link>
+              </Button>
+            )}
+          </div>
+
+          <dl className="mt-7 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {[
+              { label: "Seri", value: `${stats.streak} gün`, icon: Flame },
+              { label: "Bugün", value: `${Math.round(stats.today / 60)} dk`, icon: Timer },
+              { label: "Kitap", value: `${list.length}`, icon: BookMarked },
+              { label: "Bitirilen", value: `${finished}`, icon: BookMarked },
+            ].map((item) => (
+              <div
+                key={item.label}
+                className="rounded-2xl border border-border/60 bg-background/60 px-3 py-2.5 backdrop-blur"
+              >
+                <dt className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-muted-foreground">
+                  <item.icon className="size-3" /> {item.label}
+                </dt>
+                <dd className="mt-0.5 font-serif text-lg font-semibold tabular-nums">
+                  {item.value}
+                </dd>
+              </div>
+            ))}
+          </dl>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+      </section>
+
+      {reading && (
+        <section className="mt-5">
+          <Link
+            href={`/reader?id=${reading.id}`}
+            className="group flex items-center gap-4 rounded-3xl border border-border/70 bg-card p-4 shadow-soft transition hover:border-primary/40 sm:gap-6 sm:p-5"
           >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+            <div className="w-16 shrink-0 sm:w-20">
+              <BookCover book={reading} compact />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-primary">
+                Kaldığın yer
+              </p>
+              <h2 className="mt-1 truncate font-serif text-lg font-semibold sm:text-xl">
+                {reading.title}
+              </h2>
+              <p className="truncate text-xs text-muted-foreground">{reading.author}</p>
+              <div className="mt-3 flex items-center gap-3">
+                <Progress value={reading.progress * 100} className="max-w-xs" />
+                <span className="text-[11px] font-medium tabular-nums text-muted-foreground">
+                  %{Math.round(reading.progress * 100)}
+                </span>
+              </div>
+            </div>
+            <span className="hidden size-11 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground transition group-hover:scale-105 sm:grid">
+              <ArrowRight className="size-5" />
+            </span>
+          </Link>
+        </section>
+      )}
+
+      {books === undefined ? (
+        <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
+          {Array.from({ length: 5 }).map((_, i) => (
+            <Skeleton key={i} className="aspect-[2/3] w-full" />
+          ))}
         </div>
-      </main>
+      ) : (
+        <LibraryView
+          books={list}
+          collections={collections ?? []}
+          onImport={openImportDialog}
+        />
+      )}
     </div>
   );
 }
