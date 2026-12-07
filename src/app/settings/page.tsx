@@ -1,12 +1,18 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Check,
+  Cloud,
+  CloudOff,
   Database,
   Download,
   Info,
   Laptop,
+  LogIn,
+  LogOut,
   Moon,
   Smartphone,
   Sun,
@@ -27,6 +33,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useSettings } from "@/lib/settings";
+import { useAuth } from "@/lib/auth";
+import { useSyncEngine } from "@/lib/sync";
 import { useInstallPrompt } from "@/lib/pwa";
 import { exportLibrary, getDb } from "@/lib/db";
 import { READER_THEMES } from "@/lib/reader-theme";
@@ -39,7 +47,10 @@ const THEMES = [
 ] as const;
 
 export default function SettingsPage() {
+  const router = useRouter();
   const { settings, update, reset } = useSettings();
+  const { user, signOut, configured } = useAuth();
+  const { phase, lastSyncAt, error, sync } = useSyncEngine(user?.id ?? null);
   const { canInstall, installed, promptInstall } = useInstallPrompt();
   const [confirmClear, setConfirmClear] = useState(false);
 
@@ -78,11 +89,77 @@ export default function SettingsPage() {
         </p>
         <h1 className="mt-1 font-serif text-3xl font-semibold tracking-tight">Ayarlar</h1>
         <p className="mt-1.5 text-sm text-muted-foreground">
-          Her şey bu cihazda saklanır. Hesap yok, bulut yok.
+          Giriş yaptığında kütüphanen ve okuma verilerin tüm cihazlarında eşitlenir.
         </p>
       </header>
 
       <Card className="mt-6 p-5">
+        <h2 className="flex items-center gap-2 text-sm font-semibold">
+          {user ? <Cloud className="size-4 text-primary" /> : <CloudOff className="size-4 text-primary" />}
+          Hesap ve eşitleme
+        </h2>
+
+        {!configured ? (
+          <p className="mt-2 text-[12px] leading-relaxed text-muted-foreground">
+            Eşitleme yapılandırılmamış. Veriler yalnızca bu cihazda saklanır.
+          </p>
+        ) : user ? (
+          <>
+            <div className="mt-3 flex items-center gap-3">
+              <div className="grid size-11 place-items-center rounded-2xl bg-gradient-to-br from-primary to-emerald-700 font-serif text-base font-semibold text-primary-foreground">
+                {(settings.displayName || user.email || "O").slice(0, 1).toLocaleUpperCase("tr-TR")}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[13px] font-medium">{user.email}</p>
+                <p className="text-[11px] text-muted-foreground">
+                  {phase === "syncing"
+                    ? "Eşitleniyor..."
+                    : phase === "error"
+                      ? "Eşitleme hatası"
+                      : lastSyncAt
+                        ? `Son eşitleme ${new Date(lastSyncAt).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}`
+                        : "Henüz eşitlenmedi"}
+                </p>
+              </div>
+            </div>
+            {error && (
+              <p className="mt-3 rounded-xl bg-destructive/10 px-3 py-2 text-[12px] text-destructive">
+                {error}
+              </p>
+            )}
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Button variant="outline" onClick={() => void sync()} disabled={phase === "syncing"}>
+                <Cloud className="size-4" /> Şimdi eşitle
+              </Button>
+              <Button
+                variant="ghost"
+                className="text-destructive hover:bg-destructive/10"
+                onClick={async () => {
+                  await signOut();
+                  toast.success("Çıkış yapıldı");
+                  router.push("/");
+                }}
+              >
+                <LogOut className="size-4" /> Çıkış yap
+              </Button>
+            </div>
+          </>
+        ) : (
+          <>
+            <p className="mt-2 text-[12px] leading-relaxed text-muted-foreground">
+              Şu an yerel moddasın: veriler yalnızca bu cihazda. Giriş yaparsan ilerleme,
+              notlar, istatistikler ve kitap dosyaları cihazlar arasında eşitlenir.
+            </p>
+            <Button asChild className="mt-3">
+              <Link href="/login">
+                <LogIn className="size-4" /> Giriş yap veya hesap oluştur
+              </Link>
+            </Button>
+          </>
+        )}
+      </Card>
+
+      <Card className="mt-4 p-5">
         <h2 className="flex items-center gap-2 text-sm font-semibold">
           <User className="size-4 text-primary" /> Profil
         </h2>
@@ -262,7 +339,10 @@ export default function SettingsPage() {
         </h2>
         <ul className="mt-3 space-y-1.5 text-[12px] leading-relaxed text-muted-foreground">
           <li>· EPUB, PDF, TXT ve Markdown desteği; dosyalar IndexedDB&apos;de tutulur.</li>
-          <li>· Alıntılar, yer imleri, okuma süresi ve ilerleme cihazından çıkmaz.</li>
+          <li>
+            · Giriş yapılmadığında alıntılar, yer imleri ve ilerleme cihazdan çıkmaz; giriş
+            yapıldığında Supabase üzerinden eşitlenir.
+          </li>
           <li>· Sesli okuma tarayıcının konuşma motorunu kullanır.</li>
           <li>· Papirus v1.0 · Next.js ile hazırlandı.</li>
         </ul>

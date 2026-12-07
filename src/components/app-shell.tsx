@@ -16,6 +16,7 @@ import { useSettings } from "@/lib/settings";
 import { useReadingStats } from "@/lib/stats";
 import { ImportDialog } from "./import-dialog";
 import { SyncStatus } from "./sync-status";
+import { AccountMenu } from "./account-menu";
 import { IMPORT_EVENT } from "@/lib/events";
 import { Button } from "./ui/button";
 
@@ -106,6 +107,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </nav>
 
         <div className="mt-auto space-y-3">
+          <AccountMenu />
           <SyncStatus />
           <div className="rounded-2xl border border-border/70 bg-card p-3.5 shadow-soft">
             <div className="flex items-center gap-3">
@@ -138,9 +140,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </span>
             <span className="font-serif text-base font-semibold">Papirus</span>
           </Link>
-          <Button size="sm" onClick={() => setImportOpen(true)}>
-            <Plus className="size-4" /> Ekle
-          </Button>
+          <div className="flex items-center gap-2">
+            <AccountMenu className="w-auto" />
+            <Button size="sm" onClick={() => setImportOpen(true)}>
+              <Plus className="size-4" /> Ekle
+            </Button>
+          </div>
         </header>
 
         <main className="flex-1 pb-24 lg:pb-0">{children}</main>
