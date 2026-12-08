@@ -18,6 +18,7 @@ import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { READER_THEMES, type ReaderPalette } from "@/lib/reader-theme";
 import type { AppSettings, Bookmark as BookmarkType, Highlight } from "@/lib/types";
+import { resolveHighlightColor } from "@/lib/types";
 import type { TocItem } from "./epub-reader";
 
 export type PanelTab = "toc" | "notes" | "settings";
@@ -144,7 +145,7 @@ export function ReaderPanel(props: Props) {
                         <div className="flex items-start gap-2">
                           <span
                             className="mt-1 size-2.5 shrink-0 rounded-full"
-                            style={{ background: h.color }}
+                            style={{ background: resolveHighlightColor(h.color) }}
                           />
                           <div className="min-w-0 flex-1">
                             <p className="line-clamp-4 text-[13px] leading-relaxed">

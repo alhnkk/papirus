@@ -109,3 +109,8 @@ export const HIGHLIGHT_COLORS = [
   { id: "rose", value: "#fb7185", label: "Gül" },
   { id: "violet", value: "#a78bfa", label: "Lavanta" },
 ] as const;
+
+export function resolveHighlightColor(color: string) {
+  const found = HIGHLIGHT_COLORS.find((c) => c.id === color || c.value === color);
+  return found?.value ?? color;
+}

@@ -1,9 +1,18 @@
 "use client";
 
-import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef } from "react";
-import type { AppSettings, Book } from "@/lib/types";
+import {
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  type ReactNode,
+} from "react";
+import type { AppSettings, Book, Highlight } from "@/lib/types";
+import { resolveHighlightColor } from "@/lib/types";
 import type { ReaderPalette } from "@/lib/reader-theme";
 import { fontStack } from "@/lib/reader-theme";
+import { withAlpha } from "@/lib/utils";
 
 export type TxtHandle = {
   next: () => void;
@@ -16,16 +25,49 @@ type Props = {
   book: Book;
   settings: AppSettings;
   palette: ReaderPalette;
+  highlights: Highlight[];
   onProgress: (percent: number) => void;
   onSelect: (selection: { text: string } | null) => void;
 };
 
+type Mark = { start: number; end: number; color: string };
+
+function renderSegments(text: string, marks?: Mark[]): ReactNode {
+  if (!marks?.length) return text;
+  const sorted = [...marks].sort((a, b) => a.start - b.start);
+  const nodes: ReactNode[] = [];
+  let cursor = 0;
+  sorted.forEach((mark, index) => {
+    const start = Math.max(cursor, mark.start);
+    const end = Math.min(text.length, mark.end);
+    if (end <= start) return;
+    if (start > cursor) nodes.push(text.slice(cursor, start));
+    nodes.push(
+      <mark
+        key={index}
+        style={{
+          background: withAlpha(mark.color, 0.42),
+          color: "inherit",
+          borderRadius: 3,
+          padding: "0 1px",
+        }}
+      >
+        {text.slice(start, end)}
+      </mark>,
+    );
+    cursor = end;
+  });
+  if (cursor < text.length) nodes.push(text.slice(cursor));
+  return nodes;
+}
+
 export const TxtReader = forwardRef<TxtHandle, Props>(function TxtReader(
-  { book, settings, palette, onProgress, onSelect },
+  { book, settings, palette, highlights, onProgress, onSelect },
   ref,
 ) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const restored = useRef(false);
+  const targetRef = useRef<number | null>(null);
 
   const paragraphs = useMemo(() => {
     const raw = book.text ?? "";
@@ -35,18 +77,62 @@ export const TxtReader = forwardRef<TxtHandle, Props>(function TxtReader(
       .filter(Boolean);
   }, [book.text]);
 
+  const marks = useMemo(() => {
+    const result = new Map<number, Mark[]>();
+    if (!highlights.length || !paragraphs.length) return result;
+    const bounds: { start: number; end: number }[] = [];
+    let cursor = 0;
+    paragraphs.forEach((p) => {
+      bounds.push({ start: cursor, end: cursor + p.length });
+      cursor += p.length + 2;
+    });
+    const full = paragraphs.join("\n\n");
+    highlights.forEach((h) => {
+      const needle = h.text.replace(/\s+/g, " ").trim();
+      if (needle.length < 3) return;
+      const pattern = needle
+        .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+        .replace(/\s+/g, "\\s+");
+      let match: RegExpExecArray | null = null;
+      try {
+        match = new RegExp(pattern, "i").exec(full);
+      } catch {
+        return;
+      }
+      if (!match) return;
+      const from = match.index;
+      const to = from + match[0].length;
+      const color = resolveHighlightColor(h.color);
+      bounds.forEach((bound, index) => {
+        if (to <= bound.start || from >= bound.end) return;
+        const start = Math.max(0, from - bound.start);
+        const end = Math.min(bound.end - bound.start, to - bound.start);
+        if (end <= start) return;
+        const list = result.get(index) ?? [];
+        list.push({ start, end, color });
+        result.set(index, list);
+      });
+    });
+    return result;
+  }, [highlights, paragraphs]);
+
+  const step = (direction: 1 | -1) => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const max = Math.max(0, el.scrollHeight - el.clientHeight);
+    const base = targetRef.current ?? el.scrollTop;
+    const target = Math.min(max, Math.max(0, base + direction * el.clientHeight * 0.9));
+    targetRef.current = target;
+    el.scrollTo({ top: target, behavior: "smooth" });
+  };
+
   useImperativeHandle(ref, () => ({
-    next: () => {
-      const el = scrollRef.current;
-      if (el) el.scrollBy({ top: el.clientHeight * 0.9, behavior: "smooth" });
-    },
-    prev: () => {
-      const el = scrollRef.current;
-      if (el) el.scrollBy({ top: -el.clientHeight * 0.9, behavior: "smooth" });
-    },
+    next: () => step(1),
+    prev: () => step(-1),
     seek: (percent: number) => {
       const el = scrollRef.current;
       if (!el) return;
+      targetRef.current = null;
       el.scrollTo({
         top: Math.min(1, Math.max(0, percent)) * (el.scrollHeight - el.clientHeight),
         behavior: "auto",
@@ -96,11 +182,21 @@ export const TxtReader = forwardRef<TxtHandle, Props>(function TxtReader(
         const max = el.scrollHeight - el.clientHeight;
         const percent = max > 0 ? el.scrollTop / max : 0;
         onProgress(Math.min(1, Math.max(0, percent)));
+        if (targetRef.current !== null && Math.abs(el.scrollTop - targetRef.current) < 2) {
+          targetRef.current = null;
+        }
       });
     };
+    const resetTarget = () => {
+      targetRef.current = null;
+    };
     el.addEventListener("scroll", onScroll, { passive: true });
+    el.addEventListener("wheel", resetTarget, { passive: true });
+    el.addEventListener("touchstart", resetTarget, { passive: true });
     return () => {
       el.removeEventListener("scroll", onScroll);
+      el.removeEventListener("wheel", resetTarget);
+      el.removeEventListener("touchstart", resetTarget);
       cancelAnimationFrame(frame);
     };
   }, [onProgress]);
@@ -135,7 +231,7 @@ export const TxtReader = forwardRef<TxtHandle, Props>(function TxtReader(
         </p>
         {paragraphs.map((p, i) => (
           <p key={i} className="mb-4" style={{ textIndent: settings.textAlign === "justify" ? "1.4em" : 0 }}>
-            {p}
+            {renderSegments(p, marks.get(i))}
           </p>
         ))}
       </article>

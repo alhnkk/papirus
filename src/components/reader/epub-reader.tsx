@@ -12,6 +12,7 @@ import {
 } from "react";
 import type { Book, Highlight } from "@/lib/types";
 import type { AppSettings } from "@/lib/types";
+import { resolveHighlightColor } from "@/lib/types";
 import type { ReaderPalette } from "@/lib/reader-theme";
 import { fontStack } from "@/lib/reader-theme";
 import { attachTapSwipe, isInteractiveTarget } from "@/lib/gesture";
@@ -75,6 +76,9 @@ export const EpubReader = forwardRef<EpubHandle, Props>(function EpubReader(
           "::selection": {
             background: `${colors.accent}55 !important`,
           },
+          "svg.papirus-hl": {
+            "mix-blend-mode": "multiply",
+          },
         });
         rendition.themes.fontSize(`${next.fontSize}px`);
       } catch {
@@ -84,19 +88,34 @@ export const EpubReader = forwardRef<EpubHandle, Props>(function EpubReader(
     [],
   );
 
-  const turn = useCallback((direction: 1 | -1) => {    const node = hostRef.current;
-    if (node) {
-      node.animate(
-        [
-          { opacity: 0.45, transform: `translateX(${direction * 24}px)` },
-          { opacity: 1, transform: "translateX(0)" },
-        ],
-        { duration: 260, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
-      );
-    }
-    if (direction === 1) renditionRef.current?.next();
-    else renditionRef.current?.prev();
+  const animateTurn = useCallback((direction: 1 | -1) => {
+    const node = hostRef.current;
+    if (!node) return;
+    node.animate(
+      [
+        { opacity: 0.6, transform: `translate3d(${direction * 16}px, 0, 0)` },
+        { opacity: 1, transform: "translate3d(0, 0, 0)" },
+      ],
+      { duration: 170, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+    );
   }, []);
+
+  const turn = useCallback(
+    (direction: 1 | -1) => {
+      const rendition = renditionRef.current;
+      if (!rendition) return;
+      let nav: unknown;
+      try {
+        nav = direction === 1 ? rendition.next() : rendition.prev();
+      } catch {
+        return;
+      }
+      Promise.resolve(nav)
+        .catch(() => undefined)
+        .then(() => animateTurn(direction));
+    },
+    [animateTurn],
+  );
 
   useImperativeHandle(ref, () => ({
     next: () => turn(1),
@@ -120,10 +139,10 @@ export const EpubReader = forwardRef<EpubHandle, Props>(function EpubReader(
     addHighlight: (cfi: string, color: string) => {
       try {
         renditionRef.current?.annotations.highlight(cfi, {}, undefined, "papirus-hl", {
-          fill: color,
-          "fill-opacity": "0.38",
-          "mix-blend-mode": "multiply",
+          fill: resolveHighlightColor(color),
+          "fill-opacity": "0.42",
         });
+        appliedRef.current.add(cfi);
       } catch {
         /* invalid cfi */
       }
@@ -226,8 +245,8 @@ export const EpubReader = forwardRef<EpubHandle, Props>(function EpubReader(
         if (!h.cfi) return;
         try {
           rendition.annotations.highlight(h.cfi, { id: h.id }, undefined, "papirus-hl", {
-            fill: h.color,
-            "fill-opacity": "0.38",
+            fill: resolveHighlightColor(h.color),
+            "fill-opacity": "0.42",
           });
           appliedRef.current.add(h.cfi);
         } catch {

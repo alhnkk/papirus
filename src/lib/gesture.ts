@@ -3,7 +3,7 @@ export type GestureHandlers = {
   onSwipe: (direction: "next" | "prev") => void;
 };
 
-type Start = { x: number; y: number; time: number };
+type Start = { x: number; y: number; time: number; pointerType: string };
 
 const SWIPE_MIN = 56;
 const TAP_MAX = 12;
@@ -23,7 +23,12 @@ export function attachTapSwipe(
       start = null;
       return;
     }
-    start = { x: e.clientX, y: e.clientY, time: Date.now() };
+    start = {
+      x: e.clientX,
+      y: e.clientY,
+      time: Date.now(),
+      pointerType: e.pointerType || "mouse",
+    };
   };
 
   const onUp = (event: Event) => {
@@ -32,13 +37,19 @@ export function attachTapSwipe(
     const dx = e.clientX - start.x;
     const dy = e.clientY - start.y;
     const elapsed = Date.now() - start.time;
+    const pointerType = start.pointerType;
     start = null;
     if (elapsed > GESTURE_MS) return;
 
     const absX = Math.abs(dx);
     const absY = Math.abs(dy);
 
-    if (absX > SWIPE_MIN && absX > absY * 1.4) {
+    if (
+      (pointerType === "touch" || pointerType === "pen") &&
+      absX > SWIPE_MIN &&
+      absX > absY * 1.4
+    ) {
+      if (isBlocked?.(event)) return;
       handlers.onSwipe(dx < 0 ? "next" : "prev");
       return;
     }

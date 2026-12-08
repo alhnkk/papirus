@@ -64,6 +64,7 @@ function ReaderView() {
   const [chrome, setChrome] = useState(true);
 
   const contentRef = useRef<HTMLDivElement>(null);
+  const openedRef = useRef<string | null>(null);
 
   const epubRef = useRef<EpubHandle>(null);
   const pdfRef = useRef<PdfHandle>(null);
@@ -73,17 +74,20 @@ function ReaderView() {
 
   useReadingTimer(id, Boolean(book));
 
+  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     if (book === undefined) {
       const t = window.setTimeout(() => setMissing(true), 2500);
       return () => window.clearTimeout(t);
     }
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     setMissing(false);
+    if (openedRef.current === book.id) return;
+    openedRef.current = book.id;
     setPage(book.page || 1);
     setPercent(book.progress || 0);
     void patchBook(book.id, { lastOpenedAt: Date.now() });
   }, [book]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const persist = useCallback(
     (next: { percent?: number; page?: number; location?: string | null }) => {
@@ -186,6 +190,12 @@ function ReaderView() {
     return () => window.removeEventListener("keydown", onKey);
   }, [next, prev]);
 
+  const gestureState = useRef({ panel, selection });
+
+  useEffect(() => {
+    gestureState.current = { panel, selection };
+  }, [panel, selection]);
+
   useEffect(() => {
     const node = contentRef.current;
     if (!node) return;
@@ -197,8 +207,8 @@ function ReaderView() {
       },
       (event) => {
         if (isInteractiveTarget(event)) return true;
-        if (panel !== null) return true;
-        if (selection) {
+        if (gestureState.current.panel !== null) return true;
+        if (gestureState.current.selection) {
           setSelection(null);
           return true;
         }
@@ -206,7 +216,7 @@ function ReaderView() {
         return false;
       },
     );
-  }, [next, panel, prev, selection]);
+  }, [next, prev]);
 
   useEffect(() => {
     if (!settings.keepAwake) return;
@@ -418,6 +428,7 @@ function ReaderView() {
             page={page}
             zoom={zoom}
             palette={palette}
+            highlights={highlights ?? []}
             onPageChange={handlePdfPage}
             onTotal={setTotalPages}
             onOutline={setOutline}
@@ -430,6 +441,7 @@ function ReaderView() {
             book={book}
             settings={settings}
             palette={palette}
+            highlights={highlights ?? []}
             onProgress={handleTxtProgress}
             onSelect={(sel) => setSelection(sel ? { text: sel.text } : null)}
           />

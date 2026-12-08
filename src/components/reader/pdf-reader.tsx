@@ -10,8 +10,10 @@ import {
   useRef,
   useState,
 } from "react";
-import type { Book } from "@/lib/types";
+import type { Book, Highlight } from "@/lib/types";
+import { resolveHighlightColor } from "@/lib/types";
 import type { ReaderPalette } from "@/lib/reader-theme";
+import { withAlpha } from "@/lib/utils";
 
 export type PdfHandle = {
   next: () => void;
@@ -27,11 +29,54 @@ type Props = {
   page: number;
   zoom: number;
   palette: ReaderPalette;
+  highlights: Highlight[];
   onPageChange: (page: number, total: number) => void;
   onTotal: (total: number) => void;
   onOutline: (items: PdfOutlineItem[]) => void;
   onSelect?: (selection: { text: string } | null) => void;
 };
+
+function applyPdfHighlights(layer: HTMLElement, highlights: Highlight[], page: number) {
+  const spans = Array.from(layer.querySelectorAll<HTMLElement>("span"));
+  spans.forEach((span) => {
+    span.style.backgroundColor = "";
+    span.removeAttribute("data-hl");
+  });
+  const marks = highlights.filter((h) => h.page === page && h.text.trim().length > 2);
+  if (!marks.length || !spans.length) return;
+
+  const parts = spans.map((span) => span.textContent ?? "");
+  const full = parts.join("");
+  const bounds: { start: number; end: number }[] = [];
+  let cursor = 0;
+  parts.forEach((part) => {
+    bounds.push({ start: cursor, end: cursor + part.length });
+    cursor += part.length;
+  });
+
+  marks.forEach((h) => {
+    const needle = h.text.replace(/\s+/g, " ").trim();
+    const pattern = needle
+      .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+      .replace(/\s+/g, "\\s+");
+    let match: RegExpExecArray | null = null;
+    try {
+      match = new RegExp(pattern, "i").exec(full);
+    } catch {
+      return;
+    }
+    if (!match) return;
+    const from = match.index;
+    const to = from + match[0].length;
+    const color = withAlpha(resolveHighlightColor(h.color), 0.38);
+    spans.forEach((span, index) => {
+      const bound = bounds[index];
+      if (!bound || to <= bound.start || from >= bound.end) return;
+      span.style.backgroundColor = color;
+      span.setAttribute("data-hl", "1");
+    });
+  });
+}
 
 function canvasFilter(palette: ReaderPalette) {
   if (palette.id === "night" || palette.id === "midnight") {
@@ -44,7 +89,7 @@ function canvasFilter(palette: ReaderPalette) {
 }
 
 export const PdfReader = forwardRef<PdfHandle, Props>(function PdfReader(
-  { book, page, zoom, palette, onPageChange, onTotal, onOutline, onSelect },
+  { book, page, zoom, palette, highlights, onPageChange, onTotal, onOutline, onSelect },
   ref,
 ) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -54,14 +99,33 @@ export const PdfReader = forwardRef<PdfHandle, Props>(function PdfReader(
   const docRef = useRef<any>(null);
   const renderTaskRef = useRef<any>(null);
   const lastPageRef = useRef(page);
+  const targetPageRef = useRef(page);
+  const highlightsRef = useRef(highlights);
+  highlightsRef.current = highlights;
   const [total, setTotal] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
+  useEffect(() => {
+    targetPageRef.current = page;
+  }, [page]);
+
   useImperativeHandle(ref, () => ({
-    next: () => onPageChange(Math.min(total || 1, page + 1), total),
-    prev: () => onPageChange(Math.max(1, page - 1), total),
-    goToPage: (p: number) => onPageChange(Math.min(total || 1, Math.max(1, p)), total),
+    next: () => {
+      const target = Math.min(total || 1, targetPageRef.current + 1);
+      targetPageRef.current = target;
+      onPageChange(target, total);
+    },
+    prev: () => {
+      const target = Math.max(1, targetPageRef.current - 1);
+      targetPageRef.current = target;
+      onPageChange(target, total);
+    },
+    goToPage: (p: number) => {
+      const target = Math.min(total || 1, Math.max(1, p));
+      targetPageRef.current = target;
+      onPageChange(target, total);
+    },
     getPageText: async () => {
       const doc = docRef.current;
       if (!doc) return "";
@@ -209,6 +273,7 @@ export const PdfReader = forwardRef<PdfHandle, Props>(function PdfReader(
           viewport,
         });
         await textLayer.render();
+        applyPdfHighlights(layer, highlightsRef.current, page);
 
         const node = pageRef.current;
         const previous = lastPageRef.current;
@@ -217,10 +282,10 @@ export const PdfReader = forwardRef<PdfHandle, Props>(function PdfReader(
           const forward = page > previous;
           node.animate(
             [
-              { opacity: 0.4, transform: `translateX(${forward ? 18 : -18}px)` },
-              { opacity: 1, transform: "translateX(0)" },
+              { opacity: 0.55, transform: `translate3d(${forward ? 14 : -14}px, 0, 0)` },
+              { opacity: 1, transform: "translate3d(0, 0, 0)" },
             ],
-            { duration: 240, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+            { duration: 170, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
           );
         }
       } catch {
@@ -232,6 +297,12 @@ export const PdfReader = forwardRef<PdfHandle, Props>(function PdfReader(
       cancelled = true;
     };
   }, [page, zoom, total, fitTick]);
+
+  useEffect(() => {
+    const layer = textLayerRef.current;
+    if (!layer) return;
+    applyPdfHighlights(layer, highlights, page);
+  }, [highlights, page]);
 
   const reportSelection = useCallback(() => {
     window.setTimeout(() => {

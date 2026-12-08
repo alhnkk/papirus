@@ -15,6 +15,21 @@ export function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
 }
 
+export function withAlpha(color: string, alpha: number) {
+  const hex = color.trim().replace("#", "");
+  const expand = (value: string) =>
+    value.length === 1 ? `${value}${value}` : value;
+  if (hex.length === 3 || hex.length === 6) {
+    const r = parseInt(expand(hex.slice(0, hex.length / 3)), 16);
+    const g = parseInt(expand(hex.slice(hex.length / 3, (hex.length / 3) * 2)), 16);
+    const b = parseInt(expand(hex.slice((hex.length / 3) * 2)), 16);
+    if ([r, g, b].every((n) => Number.isFinite(n))) {
+      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
+  }
+  return color;
+}
+
 export function formatBytes(bytes: number) {
   if (!bytes) return "0 KB";
   const units = ["B", "KB", "MB", "GB"];
